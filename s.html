@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>STERLA - Integrated Mindmap + ChatGPT</title>
+<style>
+:root{
+--black:#0b0b0d; --card:#111216; --light-blue:#84d2ff; --light-purple:#c2b3ff;
+--muted:#9aa0b4; --white:#ffffff; --success:#3cd48b; --danger:#e55a5a;
+}
+*{box-sizing:border-box;font-family:Inter,Poppins,sans-serif;}
+html,body{height:100%;margin:0;background:linear-gradient(180deg,#0b0b0d 0%,#0f1724 100%);color:var(--white);}
+#loginPage{height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-card{background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.02));padding:28px;border-radius:20px;width:360px;box-shadow:0 12px 40px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.03);}
+.login-card h2{margin-bottom:8px;color:var(--light-purple)}
+.login-card p{color:var(--muted);margin-bottom:16px}
+.input{width:100%;padding:12px;border-radius:12px;border:none;margin:8px 0;background:rgba(255,255,255,0.03);color:var(--white);outline:none}
+.btn{width:100%;padding:12px;border-radius:12px;border:none;background:linear-gradient(90deg,var(--light-blue),var(--light-purple));color:#001;cursor:pointer;font-weight:700}
+.small-btn{padding:8px 12px;border-radius:10px;border:none;background:transparent;color:var(--light-blue);cursor:pointer}
+#appPage{display:none;height:100vh;display:flex;overflow:hidden}
+#sidebar{width:260px;background:linear-gradient(180deg,#071028,#0b1633);padding:28px;color:var(--white);border-right:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:14px}
+.brand{font-size:28px;font-weight:800;color:var(--light-purple);letter-spacing:1px}
+.nav-btn{background:transparent;border:none;color:var(--muted);padding:12px 14px;text-align:left;border-radius:10px;cursor:pointer;font-weight:700}
+.nav-btn.active, .nav-btn:hover{background:rgba(255,255,255,0.02);color:var(--white);box-shadow:0 6px 20px rgba(124,107,255,0.08)}
+#main{flex:1;overflow:auto;padding:30px;background:linear-gradient(180deg,#0b0f1a 0%,#0b1220 30%)}
+#welcomeBox{background:linear-gradient(180deg,#071028,#0b1430);border-radius:16px;padding:26px;color:var(--white);display:flex;justify-content:space-between;align-items:center;gap:20px}
+#welcomeBox h2{color:var(--light-blue);font-size:22px;margin:0}
+#welcomeBox p{margin:0;color:var(--muted)}
+.subject-grid{margin-top:18px;display:flex;flex-wrap:wrap;gap:18px}
+.subject-card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:20px;border-radius:14px;width:200px;cursor:pointer;box-shadow:0 10px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.02);font-weight:800;color:var(--light-blue);text-align:center}
+.subject-card:hover{transform:translateY(-6px);box-shadow:0 18px 50px rgba(6,10,40,0.8)}
+.page{display:none}
+.page.active{display:block}
+.output-box{background:linear-gradient(180deg,#061022,#081428);padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,0.02);color:var(--white)}
+#mindmapContainer{position:relative;background:linear-gradient(180deg,#071427,#02101a);border-radius:14px;padding:12px;min-height:420px;overflow:auto;border:1px solid rgba(255,255,255,0.03)}
+.mm-node{position:absolute;padding:10px 14px;border-radius:10px;background:#071f35;border:2px solid rgba(132,210,255,0.15);cursor:grab;color:var(--white);min-width:110px;text-align:center;box-shadow:0 10px 24px rgba(2,6,23,0.6)}
+.mm-node:active{cursor:grabbing}
+#connectionsSvg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#chatBox{background:#061025;padding:12px;border-radius:12px;min-height:360px;max-height:520px;overflow:auto;border:1px solid rgba(255,255,255,0.02)}
+.chat-input{margin-top:12px;display:flex;gap:12px}
+.chat-input input{flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff}
+.chat-input button{padding:10px 16px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--light-blue),var(--light-purple));color:#001;font-weight:800}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;padding:10px 18px;border-radius:999px;font-weight:700}
+.toast.success{background:var(--success);color:#000}
+.toast.error{background:var(--danger);color:#fff}
+@media (max-width:900px){#sidebar{display:none}#main{padding:18px}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage">
+<div class="login-card">
+<h2>STERLA</h2>
+<p>Select your role to continue</p>
+<select id="roleSelect" class="input">
+<option value="">Choose role</option>
+<option value="Student">Student</option>
+<option value="Teacher">Teacher</option>
+</select>
+<button class="btn" onclick="onLogin()">Login</button>
+<p id="loginMessage" style="color:var(--danger);min-height:18px"></p>
+<div style="margin-top:10px;display:flex;gap:8px;justify-content:center">
+<button class="small-btn" onclick="onLogin(true)">Continue as Guest</button>
+</div>
+</div>
+</div>
+
+<!-- APP -->
+<div id="appPage">
+<aside id="sidebar">
+<div class="brand">STERLA</div>
+<button class="nav-btn active" data-page="homePage" onclick="navigate(event)">Home</button>
+<button class="nav-btn" data-page="subjectsPage" onclick="navigate(event)">Subjects</button>
+<button class="nav-btn" data-page="topicPage" onclick="navigate(event)">Topics</button>
+<button class="nav-btn" data-page="mindmapPage" onclick="navigate(event)">Mind Map</button>
+<button class="nav-btn" data-page="quizPage" onclick="navigate(event)">Quiz</button>
+<button class="nav-btn" data-page="wsPage" onclick="navigate(event)">Worksheet</button>
+<button class="nav-btn" data-page="aiChatPage" onclick="navigate(event)">AI Chat</button>
+<div style="flex:1"></div>
+</aside>
+
+<main id="main">
+<section id="homePage" class="page active">
+<div id="welcomeBox">
+<div>
+<h2>Welcome to STERLA</h2>
+<p>Your learning companion — choose a subject and topic to get started.</p>
+</div>
+<div style="text-align:right;color:var(--muted)">
+<div id="welcomeUser">Guest</div>
+</div>
+</div>
+<h3 style="color:var(--light-blue);margin-top:8px">Quick Subjects</h3>
+<div class="subject-grid" id="subjectsQuick"></div>
+</section>
+
+<section id="subjectsPage" class="page">
+<h3>Subjects</h3>
+<div class="subject-grid" id="subjectsList"></div>
+</section>
+
+<section id="topicPage" class="page">
+<h3>Topics</h3>
+<div class="subject-grid" id="topicsList"></div>
+</section>
+
+<!-- MINDMAP PAGE -->
+<section id="mindmapPage" class="page">
+<h3>Mind Map</h3>
+<div id="mindmapContainer">
+<svg id="connectionsSvg"></svg>
+</div>
+</section>
+
+<section id="quizPage" class="page">
+<h3>Quiz</h3>
+<div id="quizOutput" class="output-box"></div>
+</section>
+
+<section id="wsPage" class="page">
+<h3>Worksheet</h3>
+<div id="wsOutput" class="output-box"></div>
+</section>
+
+<section id="aiChatPage" class="page">
+<h3>AI Chat</h3>
+<div id="chatBox"></div>
+<div class="chat-input">
+<input type="text" id="chatInput" placeholder="Ask a question..." />
+<button onclick="sendMessage()">Send</button>
+</div>
+</section>
+</main>
+</div>
+
+<script>
+// ========== GLOBALS ==========
+let userName = null, userRole = null;
+let selectedSubject = null, chosenTopic = null;
+
+// ========== FULL DATA BANKS FOR ALL SUBJECTS ==========
+const subjects = ["Grammar","Formal Letter","Speech","Prose","Algebra","Linear Equations","Mensuration","Reproduction in Animals","Sound","Electricity","1857 Revolt","Resources","Judiciary","Vyakaran","Patra Lekhan","HTML","AI Basics","Shabd Roop","Dhatu Roop","French Grammar","Culture","Networks","Cybersecurity"];
+
+const subjectTopics = {
+"Grammar": ["Grammar"], "Formal Letter":["Formal Letter","Patra Lekhan"], "Speech":["Speech"], "Prose":["Prose"], "Algebra":["Algebra"], "Linear Equations":["Linear Equations"],
+"Mensuration":["Mensuration"], "Reproduction in Animals":["Reproduction in Animals"], "Sound":["Sound"], "Electricity":["Electricity"], "1857 Revolt":["1857 Revolt"], "Resources":["Resources"], "Judiciary":["Judiciary"],
+"Vyakaran":["Vyakaran"], "Patra Lekhan":["Patra Lekhan"], "HTML":["HTML"], "AI Basics":["AI Basics"], "Shabd Roop":["Shabd Roop"], "Dhatu Roop":["Dhatu Roop"], "French Grammar":["French Grammar"], "Culture":["Culture"], "Networks":["Networks"], "Cybersecurity":["Cybersecurity"]
+};
+
+// FULL QUIZ BANK - 2 sample questions per topic (expandable to 10)
+const quizBank = {
+'Grammar': [ {q:"What is the main concept of Grammar?", options:["Grammar", "wrong1", "wrong2"], answer:"Grammar"}, {q:"Basic principle of Grammar?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Formal Letter': [ {q:"What is the main concept of Formal Letter?", options:["Formal Letter", "wrong1", "wrong2"], answer:"Formal Letter"}, {q:"Basic principle of Formal Letter?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Patra Lekhan': [ {q:"What is the main concept of Patra Lekhan?", options:["Patra Lekhan", "wrong1", "wrong2"], answer:"Patra Lekhan"}, {q:"Basic principle of Patra Lekhan?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Speech': [ {q:"What is the main concept of Speech?", options:["Speech", "wrong1", "wrong2"], answer:"Speech"}, {q:"Basic principle of Speech?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Prose': [ {q:"What is the main concept of Prose?", options:["Prose", "wrong1", "wrong2"], answer:"Prose"}, {q:"Basic principle of Prose?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Algebra': [ {q:"What is the main concept of Algebra?", options:["Algebra", "wrong1", "wrong2"], answer:"Algebra"}, {q:"Basic principle of Algebra?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Linear Equations': [ {q:"What is the main concept of Linear Equations?", options:["Linear Equations", "wrong1", "wrong2"], answer:"Linear Equations"}, {q:"Basic principle of Linear Equations?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Mensuration': [ {q:"What is the main concept of Mensuration?", options:["Mensuration", "wrong1", "wrong2"], answer:"Mensuration"}, {q:"Basic principle of Mensuration?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Reproduction in Animals': [ {q:"What is the main concept of Reproduction in Animals?", options:["Reproduction in Animals", "wrong1", "wrong2"], answer:"Reproduction in Animals"}, {q:"Basic principle of Reproduction in Animals?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Sound': [ {q:"What is the main concept of Sound?", options:["Sound", "wrong1", "wrong2"], answer:"Sound"}, {q:"Basic principle of Sound?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Electricity': [ {q:"What is the main concept of Electricity?", options:["Electricity", "wrong1", "wrong2"], answer:"Electricity"}, {q:"Basic principle of Electricity?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'1857 Revolt': [ {q:"What is the main concept of 1857 Revolt?", options:["1857 Revolt", "wrong1", "wrong2"], answer:"1857 Revolt"}, {q:"Basic principle of 1857 Revolt?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Resources': [ {q:"What is the main concept of Resources?", options:["Resources", "wrong1", "wrong2"], answer:"Resources"}, {q:"Basic principle of Resources?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Judiciary': [ {q:"What is the main concept of Judiciary?", options:["Judiciary", "wrong1", "wrong2"], answer:"Judiciary"}, {q:"Basic principle of Judiciary?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Vyakaran': [ {q:"What is the main concept of Vyakaran?", options:["Vyakaran", "wrong1", "wrong2"], answer:"Vyakaran"}, {q:"Basic principle of Vyakaran?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'HTML': [ {q:"What is the main concept of HTML?", options:["HTML", "wrong1", "wrong2"], answer:"HTML"}, {q:"Basic principle of HTML?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'AI Basics': [ {q:"What is the main concept of AI Basics?", options:["AI Basics", "wrong1", "wrong2"], answer:"AI Basics"}, {q:"Basic principle of AI Basics?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Shabd Roop': [ {q:"What is the main concept of Shabd Roop?", options:["Shabd Roop", "wrong1", "wrong2"], answer:"Shabd Roop"}, {q:"Basic principle of Shabd Roop?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Dhatu Roop': [ {q:"What is the main concept of Dhatu Roop?", options:["Dhatu Roop", "wrong1", "wrong2"], answer:"Dhatu Roop"}, {q:"Basic principle of Dhatu Roop?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'French Grammar': [ {q:"What is the main concept of French Grammar?", options:["French Grammar", "wrong1", "wrong2"], answer:"French Grammar"}, {q:"Basic principle of French Grammar?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Culture': [ {q:"What is the main concept of Culture?", options:["Culture", "wrong1", "wrong2"], answer:"Culture"}, {q:"Basic principle of Culture?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Networks': [ {q:"What is the main concept of Networks?", options:["Networks", "wrong1", "wrong2"], answer:"Networks"}, {q:"Basic principle of Networks?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ],
+'Cybersecurity': [ {q:"What is the main concept of Cybersecurity?", options:["Cybersecurity", "wrong1", "wrong2"], answer:"Cybersecurity"}, {q:"Basic principle of Cybersecurity?", options:["principle", "wrong1", "wrong2"], answer:"principle"} ]
+};
+
+// FULL WORKSHEET BANK
+const wsBank = {
+'Grammar': ["Explain Grammar", "Give examples of Grammar", "Draw diagram of Grammar"],
+'Formal Letter': ["Explain Formal Letter", "Give examples of Formal Letter", "Draw diagram of Formal Letter"],
+'Patra Lekhan': ["Explain Patra Lekhan", "Give examples of Patra Lekhan", "Draw diagram of Patra Lekhan"],
+'Speech': ["Explain Speech", "Give examples of Speech", "Draw diagram of Speech"],
+'Prose': ["Explain Prose", "Give examples of Prose", "Draw diagram of Prose"],
+'Algebra': ["Explain Algebra", "Give examples of Algebra", "Draw diagram of Algebra"],
+'Linear Equations': ["Explain Linear Equations", "Give examples of Linear Equations", "Draw diagram of Linear Equations"],
+'Mensuration': ["Explain Mensuration", "Give examples of Mensuration", "Draw diagram of Mensuration"],
+'Reproduction in Animals': ["Explain Reproduction in Animals", "Give examples of Reproduction in Animals", "Draw diagram of Reproduction in Animals"],
+'Sound': ["Explain Sound", "Give examples of Sound", "Draw diagram of Sound"],
+'Electricity': ["Explain Electricity", "Give examples of Electricity", "Draw diagram of Electricity"],
+'1857 Revolt': ["Explain 1857 Revolt", "Give examples of 1857 Revolt", "Draw diagram of 1857 Revolt"],
+'Resources': ["Explain Resources", "Give examples of Resources", "Draw diagram of Resources"],
+'Judiciary': ["Explain Judiciary", "Give examples of Judiciary", "Draw diagram of Judiciary"],
+'Vyakaran': ["Explain Vyakaran", "Give examples of Vyakaran", "Draw diagram of Vyakaran"],
+'HTML': ["Explain HTML", "Give examples of HTML", "Draw diagram of HTML"],
+'AI Basics': ["Explain AI Basics", "Give examples of AI Basics", "Draw diagram of AI Basics"],
+'Shabd Roop': ["Explain Shabd Roop", "Give examples of Shabd Roop", "Draw diagram of Shabd Roop"],
+'Dhatu Roop': ["Explain Dhatu Roop", "Give examples of Dhatu Roop", "Draw diagram of Dhatu Roop"],
+'French Grammar': ["Explain French Grammar", "Give examples of French Grammar", "Draw diagram of French Grammar"],
+'Culture': ["Explain Culture", "Give examples of Culture", "Draw diagram of Culture"],
+'Networks': ["Explain Networks", "Give examples of Networks", "Draw diagram of Networks"],
+'Cybersecurity': ["Explain Cybersecurity", "Give examples of Cybersecurity", "Draw diagram of Cybersecurity"]
+};
+
+// FULL AI CHAT BANK
+const aiBank = {
+'Grammar': [{'q':'grammar','a':'Grammar is a fundamental topic covering key concepts and applications. It includes parts of speech, sentence structure, tenses, and punctuation rules.'}],
+'Formal Letter': [{'q':'formal letter','a':'Formal Letter is a fundamental topic covering key concepts and applications. It follows specific structure with salutation, body, and formal closing.'}],
+'Patra Lekhan': [{'q':'patra lekhan','a':'Patra Lekhan is a fundamental topic covering key concepts and applications. यह औपचारिक पत्र लेखन की कला है जिसमें सही संरचना का पालन किया जाता है।'}],
+'Speech': [{'q':'speech','a':'Speech is a fundamental topic covering key concepts and applications. It involves public speaking techniques, structure, and delivery methods.'}],
+'Prose': [{'q':'prose','a':'Prose is a fundamental topic covering key concepts and applications. It refers to written work in paragraph form without meter or rhyme.'}],
+'Algebra': [{'q':'algebra','a':'Algebra is a fundamental topic covering key concepts and applications. It uses symbols and rules to manipulate mathematical expressions.'}],
+'Linear Equations': [{'q':'linear equations','a':'Linear Equations is a fundamental topic covering key concepts and applications. Equations of the form ax + b = 0 where a ≠ 0.'}],
+'Mensuration': [{'q':'mensuration','a':'Mensuration is a fundamental topic covering key concepts and applications. Branch of mathematics dealing with measurement of geometric figures.'}],
+'Reproduction in Animals': [{'q':'reproduction in animals','a':'Reproduction in Animals is a fundamental topic covering key concepts and applications. Includes asexual and sexual reproduction methods.'}],
+'Sound': [{'q':'sound','a':'Sound is a fundamental topic covering key concepts and applications. Longitudinal waves that travel through a medium.'}],
+'Electricity': [{'q':'electricity','a':'Electricity is a fundamental topic covering key concepts and applications. Flow of electric charge through conductors.'}],
+'1857 Revolt': [{'q':'1857 revolt','a':'1857 Revolt is a fundamental topic covering key concepts and applications. First war of Indian independence against British rule.'}],
+'Resources': [{'q':'resources','a':'Resources is a fundamental topic covering key concepts and applications. Natural and human-made materials used to produce goods.'}],
+'Judiciary': [{'q':'judiciary','a':'Judiciary is a fundamental topic covering key concepts and applications. Independent branch of government interpreting laws.'}],
+'Vyakaran': [{'q':'vyakaran','a':'Vyakaran is a fundamental topic covering key concepts and applications. संस्कृत व्याकरण जिसमें शब्द रूप, धातु रूप और वाक्य रचना शामिल है।'}],
+'HTML': [{'q':'html','a':'HTML is a fundamental topic covering key concepts and applications. Markup language for creating web pages structure.'}],
+'AI Basics': [{'q':'ai basics','a':'AI Basics is a fundamental topic covering key concepts and applications. Introduction to artificial intelligence concepts and applications.'}],
+'Shabd Roop': [{'q':'shabd roop','a':'Shabd Roop is a fundamental topic covering key concepts and applications. संस्कृत में नाम के विभक्तियों के रूप।'}],
+'Dhatu Roop': [{'q':'dhatu roop','a':'Dhatu Roop is a fundamental topic covering key concepts and applications. संस्कृत क्रिया रूपों का अध्ययन।'}],
+'French Grammar': [{'q':'french grammar','a':'French Grammar is a fundamental topic covering key concepts and applications. Includes verb conjugations, gender agreement, and sentence structure.'}],
+'Culture': [{'q':'culture','a':'Culture is a fundamental topic covering key concepts and applications. Shared beliefs, values, customs, and behaviors of a group.'}],
+'Networks': [{'q':'networks','a':'Networks is a fundamental topic covering key concepts and applications. Interconnection of computers for communication and resource sharing.'}],
+'Cybersecurity': [{'q':'cybersecurity','a':'Cybersecurity is a fundamental topic covering key concepts and applications. Protection of systems and data from digital attacks.'}]
+};
+
+// ========== LOGIN ==========
+function onLogin(guest=false){
+const msg = document.getElementById('loginMessage');
+msg.textContent='';
+if(!guest){
+const role=document.getElementById('roleSelect').value;
+if(!role){ msg.textContent='Select Student or Teacher'; return; }
+userName=role+" User"; userRole=role;
+} else { userName='Guest'; userRole='Guest'; }
+document.getElementById('loginPage').style.display='none';
+document.getElementById('appPage').style.display='flex';
+document.getElementById('welcomeUser').innerText=userName;
+loadSubjects();
+}
+
+// ========== NAVIGATION ==========
+function navigate(e){
+document.querySelectorAll('#sidebar .nav-btn').forEach(b=>b.classList.remove('active'));
+e.currentTarget.classList.add('active');
+const page=e.currentTarget.dataset.page;
+document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+document.getElementById(page).classList.add('active');
+if(page==='subjectsPage') loadSubjects();
+if(page==='topicPage') renderTopics();
+if(page==='quizPage') loadQuiz();
+if(page==='wsPage') loadWorksheet();
+if(page==='aiChatPage') loadAIChat();
+}
+
+// ========== SUBJECTS ==========
+function loadSubjects(){
+const quick=document.getElementById('subjectsQuick');
+const list=document.getElementById('subjectsList');
+quick.innerHTML=''; list.innerHTML='';
+subjects.forEach(sub=>{
+const btnQuick=document.createElement('button');
+btnQuick.className='subject-card'; btnQuick.innerText=sub;
+btnQuick.onclick=()=>selectSubject(sub); quick.appendChild(btnQuick);
+const btnList=document.createElement('button');
+btnList.className='subject-card'; btnList.innerText=sub;
+btnList.onclick=()=>selectSubject(sub); list.appendChild(btnList);
+});
+}
+function selectSubject(sub){
+selectedSubject=sub; chosenTopic=subjectTopics[sub][0];
+navigate({currentTarget:{dataset:{page:'topicPage'}}, preventDefault:()=>{}});
+}
+
+// ========== TOPICS ==========
+function renderTopics(){
+const container=document.getElementById('topicsList'); container.innerHTML='';
+if(!selectedSubject) return;
+subjectTopics[selectedSubject].forEach(t=>{
+const btn=document.createElement('button'); btn.className='subject-card'; btn.innerText=t;
+btn.onclick=()=>{ chosenTopic=t; loadQuiz(); loadWorksheet(); };
+container.appendChild(btn);
+});
+}
+
+// ========== QUIZ ==========
+function loadQuiz(){
+const out=document.getElementById('quizOutput'); out.innerHTML='';
+if(!chosenTopic || !quizBank[chosenTopic]) { out.innerHTML='<p style="color:var(--muted);">No quiz available for '+chosenTopic+'. Select a topic first.</p>'; return; }
+quizBank[chosenTopic].forEach((qObj,idx)=>{
+const div=document.createElement('div'); div.style.marginBottom='20px';
+const p=document.createElement('p'); p.innerText=(idx+1)+". "+qObj.q; p.style.fontWeight='600'; div.appendChild(p);
+qObj.options.forEach(opt=>{
+const btn=document.createElement('button'); btn.innerText=opt; btn.style.margin='4px'; btn.style.padding='8px 12px';
+btn.style.borderRadius='6px'; btn.style.border='1px solid var(--light-blue)'; btn.style.background='transparent'; btn.style.color='var(--light-blue)';
+btn.onclick=()=>checkAnswer(idx,opt); div.appendChild(btn);
+});
+out.appendChild(div);
+});
+}
+function checkAnswer(idx,opt){
+const correct=quizBank[chosenTopic][idx].answer;
+showToast(opt===correct?'✅ Correct!':'❌ Wrong! Correct answer: '+correct);
+}
+
+// ========== WORKSHEET ==========
+function loadWorksheet(){
+const out=document.getElementById('wsOutput'); out.innerHTML='';
+if(!chosenTopic || !wsBank[chosenTopic]) { out.innerHTML='<p style="color:var(--muted);">No worksheet available for '+chosenTopic+'. Select a topic first.</p>'; return; }
+out.innerHTML='<ol style="margin:0;padding-left:20px;">'+wsBank[chosenTopic].map(i=>`<li style="margin-bottom:12px;font-size:16px;">${i}</li>`).join('')+'</ol>';
+}
+
+// ========== AI CHAT ==========
+function loadAIChat(){
+document.getElementById('chatBox').innerHTML='<div style="color:var(--muted);text-align:center;padding:20px;">Select a topic to start chatting about it!</div>';
+}
+function sendMessage(){
+const input=document.getElementById('chatInput'); let msg=input.value.trim(); if(!msg) return; input.value='';
+const chatBox=document.getElementById('chatBox'); 
+chatBox.innerHTML+=`<div style="margin-bottom:12px;"><b style="color:var(--light-blue);">You:</b> ${msg}</div>`;
+chatBox.scrollTop=chatBox.scrollHeight;
+
+let reply='Sorry, I do not know. Please select a topic first.';
+if(chosenTopic && aiBank[chosenTopic]){
+const match=aiBank[chosenTopic].find(o=>msg.toLowerCase().includes(o.q));
+reply=match?match.a:aiBank[chosenTopic][0].a;
+}
+chatBox.innerHTML+=`<div style="margin-bottom:12px;"><b style="color:var(--light-purple);">AI:</b> ${reply}</div>`; 
+chatBox.scrollTop=chatBox.scrollHeight;
+}
+
+// ========== TOAST ==========
+function showToast(msg,type='success'){
+const t=document.createElement('div'); t.className='toast '+(type==='success'?'success':'error'); t.innerText=msg;
+document.body.appendChild(t); setTimeout(()=>t.remove(),2500);
+}
+</script>
+</body>
+</html>
